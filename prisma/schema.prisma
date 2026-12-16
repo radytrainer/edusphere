@@ -1,0 +1,723 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────── Enums ─────────────
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum MaritalStatus {
+  SINGLE
+  MARRIED
+  DIVORCED
+  WIDOWED
+}
+
+enum ResidenceType {
+  URBAN
+  RURAL
+}
+
+enum AddressType {
+  BIRTH
+  PERMANENT
+  CURRENT
+}
+
+enum StudentStatus {
+  APPLICANT
+  SELECTED
+  ACTIVE
+  GRADUATED
+  DROPPED_OUT
+  SUSPENDED
+  TRANSFERRED
+  WITHDRAWN
+}
+
+enum GenerationStatus {
+  PLANNED
+  ACTIVE
+  COMPLETED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  TRANSFERRED
+  WITHDRAWN
+}
+
+enum EducationLevel {
+  PRIMARY
+  LOWER_SECONDARY
+  UPPER_SECONDARY
+  VOCATIONAL
+  ASSOCIATE
+  BACHELOR
+  OTHER
+}
+
+enum EmploymentStatus {
+  FULL_TIME
+  PART_TIME
+  SELF_EMPLOYED
+  FREELANCE
+  LOOKING
+  FURTHER_STUDY
+  NOT_LOOKING
+}
+
+enum LocationLevel {
+  PROVINCE
+  DISTRICT
+  COMMUNE
+  VILLAGE
+}
+
+enum ImportStatus {
+  UPLOADED
+  VALIDATED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+// ───────────── Access control ─────────────
+model Role {
+  id          String           @id @default(uuid()) @db.Uuid
+  name        String           @unique
+  description String?
+  isSystem    Boolean          @default(false) @map("is_system")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  permissions RolePermission[]
+  users       User[]
+
+  @@map("roles")
+}
+
+model Permission {
+  key         String           @id
+  description String
+  roles       RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId        String     @map("role_id") @db.Uuid
+  permissionKey String     @map("permission_key")
+  role          Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission    Permission @relation(fields: [permissionKey], references: [key], onDelete: Cascade)
+
+  @@id([roleId, permissionKey])
+  @@map("role_permissions")
+}
+
+model User {
+  id                 String       @id @default(uuid()) @db.Uuid
+  email              String       @unique
+  name               String
+  passwordHash       String       @map("password_hash")
+  roleId             String       @map("role_id") @db.Uuid
+  isActive           Boolean      @default(true) @map("is_active")
+  mustChangePassword Boolean      @default(false) @map("must_change_password")
+  lastLoginAt        DateTime?    @map("last_login_at")
+  createdAt          DateTime     @default(now()) @map("created_at")
+  updatedAt          DateTime     @updatedAt @map("updated_at")
+  role               Role         @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  sessions           Session[]
+  classes            ClassStaff[]
+
+  @@index([roleId])
+  @@map("users")
+}
+
+model Session {
+  tokenHash String   @id @map("token_hash")
+  userId    String   @map("user_id") @db.Uuid
+  expiresAt DateTime @map("expires_at")
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model RateLimit {
+  key       String   @id
+  count     Int      @default(0)
+  resetAt   DateTime @map("reset_at")
+
+  @@map("rate_limits")
+}
+
+/// Actor is stored by id and name without a foreign key, so entries outlive the account.
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  userId     String?  @map("user_id") @db.Uuid
+  userName   String?  @map("user_name")
+  action     String
+  recordType String   @map("record_type")
+  recordId   String?  @map("record_id")
+  changes    Json?
+  ipAddress  String?  @map("ip_address")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([recordType, recordId])
+  @@index([userId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model SchoolSetting {
+  id              Int      @id @default(1)
+  name            String   @default("EduSphere School")
+  nameKm          String?  @map("name_km")
+  address         String?
+  phone           String?
+  email           String?
+  logoKey         String?  @map("logo_key")
+  establishedYear Int      @default(2005) @map("established_year")
+  /// Visitors may see the map and ask for totals without signing in.
+  publicPage      Boolean  @default(true) @map("public_page")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("school_settings")
+}
+
+// ───────────── Geography (gazetteer codes are natural keys) ─────────────
+model Province {
+  code      String           @id @db.Char(2)
+  nameKm    String           @map("name_km")
+  nameEn    String           @map("name_en")
+  type      String
+  isActive  Boolean          @default(true) @map("is_active")
+  districts District[]
+  addresses StudentAddress[]
+  studiedBy Student[]        @relation("PreviousStudyProvince")
+
+  @@map("provinces")
+}
+
+model District {
+  code         String           @id @db.Char(4)
+  provinceCode String           @map("province_code") @db.Char(2)
+  nameKm       String           @map("name_km")
+  nameEn       String           @map("name_en")
+  type         String
+  isActive     Boolean          @default(true) @map("is_active")
+  province     Province         @relation(fields: [provinceCode], references: [code], onDelete: Restrict)
+  communes     Commune[]
+  addresses    StudentAddress[]
+
+  @@index([provinceCode])
+  @@map("districts")
+}
+
+model Commune {
+  code         String           @id @db.Char(6)
+  districtCode String           @map("district_code") @db.Char(4)
+  nameKm       String           @map("name_km")
+  nameEn       String           @map("name_en")
+  type         String
+  isActive     Boolean          @default(true) @map("is_active")
+  district     District         @relation(fields: [districtCode], references: [code], onDelete: Restrict)
+  villages     Village[]
+  addresses    StudentAddress[]
+
+  @@index([districtCode])
+  @@map("communes")
+}
+
+model Village {
+  code        String           @id @db.Char(8)
+  communeCode String           @map("commune_code") @db.Char(6)
+  nameKm      String           @map("name_km")
+  nameEn      String           @map("name_en")
+  type        String
+  isActive    Boolean          @default(true) @map("is_active")
+  commune     Commune          @relation(fields: [communeCode], references: [code], onDelete: Restrict)
+  addresses   StudentAddress[]
+
+  @@index([communeCode])
+  @@map("villages")
+}
+
+/// Former names / boundaries. `code` is the current unit the old name now resolves to.
+model LocationHistory {
+  id         String        @id @default(uuid()) @db.Uuid
+  level      LocationLevel
+  code       String
+  formerCode String?       @map("former_code")
+  nameKm     String?       @map("name_km")
+  nameEn     String?       @map("name_en")
+  validFrom  DateTime?     @map("valid_from") @db.Date
+  validTo    DateTime?     @map("valid_to") @db.Date
+  note       String?
+  createdAt  DateTime      @default(now()) @map("created_at")
+
+  @@index([level, code])
+  @@map("location_history")
+}
+
+// ───────────── Academic structure ─────────────
+model Generation {
+  id              String           @id @default(uuid()) @db.Uuid
+  name            String           @unique
+  intakeYear      Int              @unique @map("intake_year")
+  durationYears   Int              @default(2) @map("duration_years")
+  /// Intake year + duration. The generation is named after this year, and student codes start with it.
+  graduationYear  Int              @unique @map("graduation_year")
+  status          GenerationStatus @default(PLANNED)
+  notes           String?
+  /// Atomic counter used to issue student codes under concurrent registration.
+  lastStudentSeq  Int              @default(0) @map("last_student_seq")
+  gradingSchemeId String?          @map("grading_scheme_id") @db.Uuid
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  gradingScheme   GradingScheme?   @relation(fields: [gradingSchemeId], references: [id], onDelete: Restrict)
+  years           GenerationYear[]
+  students        Student[]
+  importJobs      ImportJob[]
+
+  @@map("generations")
+}
+
+model AcademicYear {
+  id          String           @id @default(uuid()) @db.Uuid
+  year        Int              @unique
+  name        String           @unique
+  startDate   DateTime         @map("start_date") @db.Date
+  endDate     DateTime         @map("end_date") @db.Date
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  terms       Term[]
+  generations GenerationYear[]
+
+  @@map("academic_years")
+}
+
+/// "Generation 2025, Year 2" – ties an intake's study year to a calendar academic year.
+model GenerationYear {
+  id             String           @id @default(uuid()) @db.Uuid
+  generationId   String           @map("generation_id") @db.Uuid
+  academicYearId String           @map("academic_year_id") @db.Uuid
+  yearLevel      Int              @map("year_level")
+  generation     Generation       @relation(fields: [generationId], references: [id], onDelete: Cascade)
+  academicYear   AcademicYear     @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  classes        Class[]
+  offerings      CourseOffering[]
+
+  @@unique([generationId, yearLevel])
+  @@index([academicYearId])
+  @@map("generation_years")
+}
+
+model Term {
+  id             String           @id @default(uuid()) @db.Uuid
+  academicYearId String           @map("academic_year_id") @db.Uuid
+  name           String
+  sequence       Int
+  startDate      DateTime?        @map("start_date") @db.Date
+  endDate        DateTime?        @map("end_date") @db.Date
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+  academicYear   AcademicYear     @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  offerings      CourseOffering[]
+
+  @@unique([academicYearId, sequence])
+  @@map("terms")
+}
+
+model Program {
+  id          String           @id @default(uuid()) @db.Uuid
+  code        String           @unique
+  name        String
+  nameKm      String?          @map("name_km")
+  description String?
+  archivedAt  DateTime?        @map("archived_at")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  students    Student[]
+  classes     Class[]
+  offerings   CourseOffering[]
+
+  @@map("programs")
+}
+
+model Class {
+  id               String            @id @default(uuid()) @db.Uuid
+  generationYearId String            @map("generation_year_id") @db.Uuid
+  programId        String            @map("program_id") @db.Uuid
+  name             String
+  room             String?
+  capacity         Int?
+  archivedAt       DateTime?         @map("archived_at")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+  generationYear   GenerationYear    @relation(fields: [generationYearId], references: [id], onDelete: Restrict)
+  program          Program           @relation(fields: [programId], references: [id], onDelete: Restrict)
+  enrollments      ClassEnrollment[]
+  staff            ClassStaff[]
+
+  @@unique([generationYearId, programId, name])
+  @@index([programId])
+  @@map("classes")
+}
+
+model ClassStaff {
+  classId String @map("class_id") @db.Uuid
+  userId  String @map("user_id") @db.Uuid
+  class   Class  @relation(fields: [classId], references: [id], onDelete: Cascade)
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([classId, userId])
+  @@index([userId])
+  @@map("class_staff")
+}
+
+/// A transfer closes one row and opens another. At most one ACTIVE row per student
+/// (partial unique index, see migration).
+model ClassEnrollment {
+  id        String           @id @default(uuid()) @db.Uuid
+  studentId String           @map("student_id") @db.Uuid
+  classId   String           @map("class_id") @db.Uuid
+  status    EnrollmentStatus @default(ACTIVE)
+  startDate DateTime         @map("start_date") @db.Date
+  endDate   DateTime?        @map("end_date") @db.Date
+  note      String?
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+  student   Student          @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  class     Class            @relation(fields: [classId], references: [id], onDelete: Restrict)
+
+  @@index([studentId])
+  @@index([classId, status])
+  @@map("class_enrollments")
+}
+
+model Course {
+  id          String           @id @default(uuid()) @db.Uuid
+  code        String           @unique
+  name        String
+  description String?
+  archivedAt  DateTime?        @map("archived_at")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  offerings   CourseOffering[]
+
+  @@map("courses")
+}
+
+/// The curriculum: which course a generation/program takes, when, and for how many credits.
+/// Each generation has its own rows, so curriculum changes never rewrite history.
+model CourseOffering {
+  id               String         @id @default(uuid()) @db.Uuid
+  generationYearId String         @map("generation_year_id") @db.Uuid
+  programId        String         @map("program_id") @db.Uuid
+  courseId         String         @map("course_id") @db.Uuid
+  termId           String         @map("term_id") @db.Uuid
+  credits          Decimal        @default(3) @db.Decimal(4, 1)
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+  generationYear   GenerationYear @relation(fields: [generationYearId], references: [id], onDelete: Restrict)
+  program          Program        @relation(fields: [programId], references: [id], onDelete: Restrict)
+  course           Course         @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  term             Term           @relation(fields: [termId], references: [id], onDelete: Restrict)
+  assessments      Assessment[]
+
+  @@unique([generationYearId, programId, courseId, termId])
+  @@index([programId])
+  @@index([courseId])
+  @@index([termId])
+  @@map("course_offerings")
+}
+
+model Assessment {
+  id         String          @id @default(uuid()) @db.Uuid
+  offeringId String          @map("offering_id") @db.Uuid
+  name       String
+  weight     Decimal         @db.Decimal(5, 2)
+  maxScore   Decimal         @default(100) @map("max_score") @db.Decimal(6, 2)
+  sequence   Int
+  offering   CourseOffering  @relation(fields: [offeringId], references: [id], onDelete: Cascade)
+  results    StudentResult[]
+
+  @@unique([offeringId, name])
+  @@map("assessments")
+}
+
+model StudentResult {
+  studentId    String     @map("student_id") @db.Uuid
+  assessmentId String     @map("assessment_id") @db.Uuid
+  score        Decimal    @db.Decimal(6, 2)
+  enteredById  String?    @map("entered_by_id") @db.Uuid
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+  student      Student    @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  assessment   Assessment @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+
+  @@id([studentId, assessmentId])
+  @@index([assessmentId])
+  @@map("student_results")
+}
+
+model GradingScheme {
+  id          String       @id @default(uuid()) @db.Uuid
+  name        String       @unique
+  passMark    Decimal      @map("pass_mark") @db.Decimal(5, 2)
+  isDefault   Boolean      @default(false) @map("is_default")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+  rules       GradeRule[]
+  generations Generation[]
+
+  @@map("grading_schemes")
+}
+
+model GradeRule {
+  id          String        @id @default(uuid()) @db.Uuid
+  schemeId    String        @map("scheme_id") @db.Uuid
+  letter      String
+  minPercent  Decimal       @map("min_percent") @db.Decimal(5, 2)
+  gradePoint  Decimal       @map("grade_point") @db.Decimal(3, 2)
+  description String?
+  scheme      GradingScheme @relation(fields: [schemeId], references: [id], onDelete: Cascade)
+
+  @@unique([schemeId, letter])
+  @@unique([schemeId, minPercent])
+  @@map("grade_rules")
+}
+
+// ───────────── Students ─────────────
+model Student {
+  id                  String         @id @default(uuid()) @db.Uuid
+  studentCode         String         @unique @map("student_code")
+  firstNameKm         String?        @map("first_name_km")
+  lastNameKm          String?        @map("last_name_km")
+  firstNameEn         String?        @map("first_name_en")
+  lastNameEn          String?        @map("last_name_en")
+  gender              Gender?
+  dateOfBirth         DateTime?      @map("date_of_birth") @db.Date
+  nationality         String?
+  phone               String?
+  email               String?
+  maritalStatus       MaritalStatus? @map("marital_status")
+  photoKey            String?        @map("photo_key")
+
+  generationId  String        @map("generation_id") @db.Uuid
+  programId     String?       @map("program_id") @db.Uuid
+  status        StudentStatus @default(APPLICANT)
+  admissionDate DateTime?     @map("admission_date") @db.Date
+  scholarship   String?
+  admissionNotes String?      @map("admission_notes")
+
+  previousSchool            String?         @map("previous_school")
+  educationLevel            EducationLevel? @map("education_level")
+  highSchoolYear            Int?            @map("high_school_year")
+  previousStudyProvinceCode String?         @map("previous_study_province_code") @db.Char(2)
+  educationBackground       String?         @map("education_background")
+
+  /// Set for migrated records, where missing optional data is expected.
+  isHistorical Boolean   @default(false) @map("is_historical")
+  archivedAt   DateTime? @map("archived_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  generation            Generation             @relation(fields: [generationId], references: [id], onDelete: Restrict)
+  program               Program?               @relation(fields: [programId], references: [id], onDelete: Restrict)
+  previousStudyProvince Province?              @relation("PreviousStudyProvince", fields: [previousStudyProvinceCode], references: [code], onDelete: Restrict)
+  addresses             StudentAddress[]
+  family                StudentFamily?
+  documents             StudentDocument[]
+  statusHistory         StudentStatusHistory[]
+  enrollments           ClassEnrollment[]
+  results               StudentResult[]
+  internships           Internship[]
+  employments           EmploymentRecord[]
+
+  @@index([generationId, status])
+  @@index([programId])
+  @@index([status])
+  @@index([gender])
+  @@index([dateOfBirth])
+  @@index([archivedAt])
+  @@index([studentCode(ops: raw("gin_trgm_ops"))], type: Gin, map: "students_code_trgm")
+  @@index([firstNameEn(ops: raw("gin_trgm_ops"))], type: Gin, map: "students_first_en_trgm")
+  @@index([lastNameEn(ops: raw("gin_trgm_ops"))], type: Gin, map: "students_last_en_trgm")
+  @@index([firstNameKm(ops: raw("gin_trgm_ops"))], type: Gin, map: "students_first_km_trgm")
+  @@index([lastNameKm(ops: raw("gin_trgm_ops"))], type: Gin, map: "students_last_km_trgm")
+  @@index([phone(ops: raw("gin_trgm_ops"))], type: Gin, map: "students_phone_trgm")
+  @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "students_email_trgm")
+  @@map("students")
+}
+
+model StudentAddress {
+  id            String         @id @default(uuid()) @db.Uuid
+  studentId     String         @map("student_id") @db.Uuid
+  type          AddressType
+  provinceCode  String?        @map("province_code") @db.Char(2)
+  districtCode  String?        @map("district_code") @db.Char(4)
+  communeCode   String?        @map("commune_code") @db.Char(6)
+  villageCode   String?        @map("village_code") @db.Char(8)
+  addressLine   String?        @map("address_line")
+  residenceType ResidenceType? @map("residence_type")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+  student       Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  province      Province?      @relation(fields: [provinceCode], references: [code], onDelete: Restrict)
+  district      District?      @relation(fields: [districtCode], references: [code], onDelete: Restrict)
+  commune       Commune?       @relation(fields: [communeCode], references: [code], onDelete: Restrict)
+  village       Village?       @relation(fields: [villageCode], references: [code], onDelete: Restrict)
+
+  @@unique([studentId, type])
+  @@index([type, provinceCode])
+  @@index([type, districtCode])
+  @@map("student_addresses")
+}
+
+/// Sensitive: read only with `students.view_family`.
+model StudentFamily {
+  studentId             String   @id @map("student_id") @db.Uuid
+  fatherName            String?  @map("father_name")
+  fatherOccupation      String?  @map("father_occupation")
+  motherName            String?  @map("mother_name")
+  motherOccupation      String?  @map("mother_occupation")
+  guardianName          String?  @map("guardian_name")
+  familyMembers         Int?     @map("family_members")
+  siblings              Int?
+  emergencyName         String?  @map("emergency_name")
+  emergencyPhone        String?  @map("emergency_phone")
+  emergencyRelationship String?  @map("emergency_relationship")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+  student               Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@map("student_contacts")
+}
+
+model StudentDocument {
+  id           String    @id @default(uuid()) @db.Uuid
+  studentId    String    @map("student_id") @db.Uuid
+  category     String
+  fileName     String    @map("file_name")
+  storageKey   String    @unique @map("storage_key")
+  mimeType     String    @map("mime_type")
+  size         Int
+  uploadedById String?   @map("uploaded_by_id") @db.Uuid
+  archivedAt   DateTime? @map("archived_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  student      Student   @relation(fields: [studentId], references: [id], onDelete: Restrict)
+
+  @@index([studentId])
+  @@map("student_documents")
+}
+
+model StudentStatusHistory {
+  id             String         @id @default(uuid()) @db.Uuid
+  studentId      String         @map("student_id") @db.Uuid
+  previousStatus StudentStatus? @map("previous_status")
+  newStatus      StudentStatus  @map("new_status")
+  effectiveDate  DateTime       @map("effective_date") @db.Date
+  reason         String?
+  changedById    String?        @map("changed_by_id") @db.Uuid
+  changedByName  String?        @map("changed_by_name")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  student        Student        @relation(fields: [studentId], references: [id], onDelete: Restrict)
+
+  @@index([studentId, effectiveDate])
+  @@index([newStatus, effectiveDate])
+  @@map("student_status_history")
+}
+
+model Internship {
+  id         String    @id @default(uuid()) @db.Uuid
+  studentId  String    @map("student_id") @db.Uuid
+  company    String
+  position   String?
+  startDate  DateTime? @map("start_date") @db.Date
+  endDate    DateTime? @map("end_date") @db.Date
+  notes      String?
+  archivedAt DateTime? @map("archived_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  student    Student   @relation(fields: [studentId], references: [id], onDelete: Restrict)
+
+  @@index([studentId])
+  @@index([startDate, endDate])
+  @@map("internships")
+}
+
+/// Salary is read only with `employment.view_salary`. `isCurrent` marks the latest known outcome.
+model EmploymentRecord {
+  id         String           @id @default(uuid()) @db.Uuid
+  studentId  String           @map("student_id") @db.Uuid
+  status     EmploymentStatus
+  company    String?
+  position   String?
+  salary     Decimal?         @db.Decimal(12, 2)
+  startDate  DateTime?        @map("start_date") @db.Date
+  notes      String?
+  isCurrent  Boolean          @default(true) @map("is_current")
+  archivedAt DateTime?        @map("archived_at")
+  createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
+  student    Student          @relation(fields: [studentId], references: [id], onDelete: Restrict)
+
+  @@index([studentId])
+  @@index([isCurrent, status])
+  @@map("employment_records")
+}
+
+// ───────────── Import ─────────────
+model ImportJob {
+  id           String        @id @default(uuid()) @db.Uuid
+  fileName     String        @map("file_name")
+  status       ImportStatus  @default(UPLOADED)
+  generationId String?       @map("generation_id") @db.Uuid
+  isHistorical Boolean       @default(false) @map("is_historical")
+  headers      Json
+  rows         Json
+  mapping      Json?
+  total        Int           @default(0)
+  imported     Int           @default(0)
+  failed       Int           @default(0)
+  duplicates   Int           @default(0)
+  skipped      Int           @default(0)
+  createdById  String        @map("created_by_id") @db.Uuid
+  createdByName String       @map("created_by_name")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  completedAt  DateTime?     @map("completed_at")
+  generation   Generation?   @relation(fields: [generationId], references: [id], onDelete: SetNull)
+  errors       ImportError[]
+
+  @@index([createdAt])
+  @@map("import_jobs")
+}
+
+model ImportError {
+  id       String    @id @default(uuid()) @db.Uuid
+  jobId    String    @map("job_id") @db.Uuid
+  row      Int
+  field    String?
+  severity String
+  message  String
+  job      ImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, row])
+  @@map("import_errors")
+}

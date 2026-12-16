@@ -1,0 +1,154 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  color-scheme: light;
+  --background: #f6f7f9;
+  --card: #ffffff;
+  --foreground: #0f172a;
+  --muted: #eef1f5;
+  --muted-foreground: #586477;
+  --border: #e3e7ed;
+  --input: #cfd6e0;
+  --primary: #1d4ed8;
+  --primary-hover: #1a43ba;
+  --primary-foreground: #ffffff;
+  --primary-soft: #e8effd;
+  --secondary: #4f46e5;
+  --accent: #0d9488;
+  --ring: #3b82f6;
+  --success: #15803d;
+  --success-soft: #e3f5e9;
+  --warning: #b45309;
+  --warning-soft: #fdf1dc;
+  --danger: #c81e1e;
+  --danger-hover: #a81818;
+  --danger-soft: #fdeaea;
+  --info-soft: #e9e9fd;
+  --info: #4338ca;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-none: #a3adbb;
+  --grid: #e8ebf0;
+  --map-empty: #eef1f5;
+  --map-from: #cce3fd;
+  --map-to: #0e3d7e;
+}
+.dark {
+  color-scheme: dark;
+  --background: #0c111b;
+  --card: #131a26;
+  --foreground: #e8ecf3;
+  --muted: #1c2534;
+  --muted-foreground: #9aa6b8;
+  --border: #243044;
+  --input: #35435a;
+  --primary: #3b76f0;
+  --primary-hover: #5288f5;
+  --primary-foreground: #ffffff;
+  --primary-soft: #172a4f;
+  --secondary: #818cf8;
+  --accent: #2dd4bf;
+  --ring: #60a5fa;
+  --success: #4ade80;
+  --success-soft: #12301f;
+  --warning: #fbbf24;
+  --warning-soft: #35280f;
+  --danger: #f87171;
+  --danger-hover: #fa8a8a;
+  --danger-soft: #3b1719;
+  --info-soft: #23234d;
+  --info: #a5b4fc;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-none: #64748b;
+  --grid: #223047;
+  --map-empty: #1c2534;
+  --map-from: #173a66;
+  --map-to: #9dc8f7;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-secondary: var(--secondary);
+  --color-accent: var(--accent);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --font-sans: "Inter Variable", "Noto Sans Khmer", system-ui, sans-serif;
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 1px 3px rgb(15 23 42 / 0.05);
+}
+
+@layer base {
+  * { border-color: var(--border); }
+  html { -webkit-text-size-adjust: 100%; }
+  body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); font-size: 14px; line-height: 1.5; }
+  /* Khmer stacks marks above and below the line, so it needs more room than Latin. */
+  :lang(km) { line-height: 1.75; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  button:not(:disabled), [role="button"] { cursor: pointer; }
+  table { font-variant-numeric: tabular-nums; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  .print-area { position: static !important; padding: 0 !important; margin: 0 !important; }
+  body { background: #fff; }
+  @page { margin: 14mm; }
+}
+
+/* Visitor search page. The check is the pattern of a krama, the Cambodian scarf. */
+.krama {
+  --hero: #14367f;
+  background-color: var(--hero);
+  background-image:
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.045) 0 14px, transparent 14px 28px),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.045) 0 14px, transparent 14px 28px);
+}
+.dark .krama { --hero: #10244f; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes stand-up { from { transform: translateY(110%); } 70% { transform: translateY(-4%); } }
+@keyframes hop { 30% { transform: translateY(-16px); } 55% { transform: translateY(0); } 75% { transform: translateY(-6px); } }
+@keyframes tilt { 25%, 80% { transform: rotate(7deg); } }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.3); } }
+@keyframes grow-x { from { transform: scaleX(0); } }
+.rise { animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.pop { animation: pop 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; transform-box: fill-box; transform-origin: center bottom; }
+.grow-x { animation: grow-x 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; transform-origin: left; }
+.student { animation: stand-up 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; transform-box: fill-box; }
+.student:hover .student-body, .cheer .student-body { animation: hop 0.6s ease-out backwards; }
+.puzzled .student-body { animation: tilt 1.6s ease-in-out backwards; transform-origin: center bottom; }
+.student-eyes { transform: translate(calc(var(--look-x, 0) * 2.5px), calc(var(--look-y, 0) * 2px)); transition: transform 0.15s ease-out; }
+.student-lids { animation: blink 5s infinite; transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: reduce) {
+  .rise, .pop, .grow-x, .student, .student .student-body, .student-lids { animation: none !important; }
+  .student-eyes { transform: none; }
+}
